@@ -203,3 +203,42 @@ Pages, by priority:
 ## Coding rule: comments everywhere
 - Every file starts with a short comment (what it is, what it talks to). Every function, handler, state group, endpoint, entity and non-obvious line has a comment in simple English, so the owner can open the code and find a problem manually.
 - Added to all existing code on 2026-11-28 (comment-only change, checked by diffing the code with comments removed). Every new feature must follow the same rule.
+
+## Azure deployment plan (written 2026-11-30, for review / second opinion)
+Goal: put `backend/QuizIn.Api` online with HTTPS so the Play Store app (and the admin web) can use it 24/7.
+
+### What is already in the code (nothing to build, only configure)
+- Switch database by config: `Database:Provider` = `Sqlite` (dev) or `SqlServer`; connection string `ConnectionStrings:Default`.
+- Secrets come from environment variables (ASP.NET format with double underscore): `Jwt__Key` (32+ characters, REQUIRED, app refuses to start without it), `Admin__Email` + `Admin__Password` (creates the first admin once), `Email__Host/Port/User/Password/From/FromName` (SMTP for forgot-password; without it codes only go to the log), `Uploads__Path` (folder for category/subject images).
+- Reverse-proxy headers are handled (`UseForwardedHeaders`), so HTTPS behind Azure works.
+- CI (`.github/workflows/ci.yml`) already builds and smoke-tests the API on every push, so a deploy step can be added to the same workflow later.
+
+### Known gaps to fix BEFORE deploying
+1. **No EF migrations yet.** The app uses `EnsureCreated()` (fine for the dev SQLite file, which we delete on every schema change). On a real SQL Server database `EnsureCreated` can never alter tables, so every future schema change would need a manual reset. Fix: create the first migration (`dotnet ef migrations add Initial`), commit the `Migrations` folder; the app already calls `Migrate()` when migrations exist.
+2. **SQL Server never tested.** CI runs on SQLite only. Cascade-delete paths were designed to be SQL Server safe (ExamResult/ChallengeWin have no FK to Subject on purpose), but it must be tried once against a real SQL Server (e.g. a `mcr.microsoft.com/mssql/server` container in CI, or the first Azure deploy).
+3. **Uploads folder.** Images are saved on disk (`Uploads__Path`). On Azure App Service only `/home` is persistent; use `/home/uploads`. (Later option: Azure Blob Storage.)
+4. **Admin password** must be a strong one, set only through an environment variable, never committed.
+5. **Rate limits** are per IP and the app is behind a proxy: check that the forwarded IP is used (it is configured, verify after deploy).
+6. **Tokens:** JWT lives 7 days and there is no revoke list (a reset password does not log out other phones). Acceptable for launch, listed as TODO.
+
+### Steps (Azure, with a free account that needs a card)
+1. Create the Azure free account (card for verification, $200 credit for 30 days, then pay-as-you-go; set a budget alert, e.g. 500 rupees).
+2. Resource group `quizin-rg`, region close to India (Central India).
+3. Azure SQL Database (use the free/serverless offer if the account shows it, auto-pause on; else the cheapest Basic tier). Allow Azure services in the SQL firewall.
+4. App Service (Linux, .NET 8). The F1 free plan has daily CPU limits and no Always On, so the app sleeps: fine for testing, not for real users. Use B1 (low monthly cost) for launch.
+5. App settings (environment variables): the list above plus `Database__Provider=SqlServer`, `ConnectionStrings__Default=<Azure SQL string>`, `ASPNETCORE_ENVIRONMENT=Production`.
+6. Deploy from GitHub: add a `deploy` job to the CI workflow after the smoke test passes (publish profile as a GitHub secret).
+7. Open `https://<app>.azurewebsites.net/admin`, log in, import the questions with Bulk import, check `/api/settings`.
+8. Set `API_BASE_URL` in `utils/config.js` (or `EXPO_PUBLIC_API_URL` in the EAS build) to the https URL. The Codespaces URL is for testing only.
+9. SMTP: create a free Brevo (or similar) account, set the `Email__*` variables, test Forgot password end to end.
+10. Backups: turn on Azure SQL automated backups (default) and export questions regularly from Admin > Questions > Export.
+
+### Cheaper / simpler alternatives to compare
+- Another host with a Docker/.NET runtime and a managed SQL Server or Postgres. Free tiers usually sleep after idle (about 30-60 s first request), which is bad for a quiz app.
+- Staying on Codespaces for testing until the Play Store release is close (zero cost). Recommended until then.
+
+### Questions to ask a reviewer
+- Is Azure App Service B1 + Azure SQL (free/serverless or Basic) a sensible cost/benefit for a first launch of a quiz app in India, or is a small VPS + SQL Server/Postgres better?
+- Is it better to switch the database to PostgreSQL (cheaper hosting) before launch, or keep SQL Server (the author's main skill)?
+- Should images go to Azure Blob Storage from day one?
+- Any security gaps in: JWT without revoke, rate limits, admin cookie login, import endpoints?
