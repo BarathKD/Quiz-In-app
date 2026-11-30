@@ -138,7 +138,7 @@ public static class UserDataEndpoints
 
         // POST /api/me/exams. Logged-in user. Body: ExamInput { answers, seconds }.
         // Returns 200 { total, correct, wrong, unanswered, score, percent, passed, rank, participants }.
-        // Errors: 400 exam_disabled (admin setting), 400 invalid_exam (empty, too many, unknown or mixed questions), 401.
+        // Errors: 400 exam_disabled (admin setting), 400 invalid_exam (empty, too many, unknown or mixed questions), 400 pack_locked (unpaid pack question), 401.
         // Score = correct - wrong x negative marking percent (from GameSettings), never below 0.
         // POST /api/me/challenge-wins. Logged-in user. Body: ChallengeWinInput. Saves a Challenge mode win. Returns 204.
         // The first win for a scope + difficulty earns leaderboard bonus points; later wins only raise the win count.
@@ -197,6 +197,10 @@ public static class UserDataEndpoints
             var subjectId = questions[0].SubjectId;
             if (questions.Any(q => q.SubcategoryId != subcategoryId || q.SubjectId != subjectId))
                 return Results.BadRequest(new { error = "invalid_exam" });
+
+            // Locked (unpaid) questions cannot be used in a mock test
+            var lockedIds = await PackAccess.LockedIdsAsync(db, uid, p.IsInRole("Admin"));
+            if (ids.Any(lockedIds.Contains)) return Results.BadRequest(new { error = "pack_locked" });
 
             var correctById = questions.ToDictionary(q => q.Id, q => q.CorrectOptionId);
             var correct = answers.Count(a => !string.IsNullOrEmpty(a.OptionId) && a.OptionId == correctById[a.QuestionId]);
@@ -307,7 +311,10 @@ public static class UserDataEndpoints
         {
             if (!TryDate(date, out var day)) return Results.BadRequest(new { error = "invalid_date" });
             var dailyCount = (await GameSettingsStore.LoadAsync(db)).DailyQuestionCount;
+            // Daily questions never come from paid packs' locked part, so every user gets the same free questions
+            var lockedIds = await PackAccess.LockedIdsAsync(db, null);
             var ids = await db.Questions.AsNoTracking().OrderBy(q => q.Id).Select(q => q.Id).ToListAsync();
+            ids = ids.Where(id => !lockedIds.Contains(id)).ToList();
             var rand = new Random(day.DayNumber);
             for (var i = ids.Count - 1; i > 0; i--)
             {

@@ -28,6 +28,8 @@ public class AppDbContext : DbContext
     public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
     public DbSet<ExamResult> ExamResults => Set<ExamResult>();
     public DbSet<ChallengeWin> ChallengeWins => Set<ChallengeWin>();
+    public DbSet<PaidPack> PaidPacks => Set<PaidPack>();
+    public DbSet<Purchase> Purchases => Set<Purchase>();
 
     // Table rules: unique indexes, max lengths, keys and what happens to child rows when a parent is deleted.
     protected override void OnModelCreating(ModelBuilder b)
@@ -78,6 +80,20 @@ public class AppDbContext : DbContext
         b.Entity<ChallengeWin>().HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<ChallengeWin>().HasOne(x => x.Subcategory).WithMany().HasForeignKey(x => x.SubcategoryId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<ChallengeWin>().HasIndex(x => new { x.UserId, x.SubcategoryId, x.SubjectId, x.Difficulty }).IsUnique();
+        // Paid packs: removed with their subcategory; ProductId is unique (one Play product = one pack).
+        // Purchases: removed with the user or the pack (the admin page does not allow deleting a pack that has purchases);
+        // PurchaseToken is unique so one Google payment can only unlock one account.
+        b.Entity<PaidPack>().HasOne(x => x.Subcategory).WithMany().HasForeignKey(x => x.SubcategoryId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<PaidPack>().HasIndex(x => x.ProductId).IsUnique();
+        b.Entity<PaidPack>().Property(x => x.Name).HasMaxLength(120);
+        b.Entity<PaidPack>().Property(x => x.ProductId).HasMaxLength(80);
+        b.Entity<PaidPack>().Property(x => x.PriceText).HasMaxLength(40);
+        b.Entity<Purchase>().HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Purchase>().HasOne(x => x.PaidPack).WithMany().HasForeignKey(x => x.PaidPackId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Purchase>().HasIndex(x => x.PurchaseToken).IsUnique();
+        b.Entity<Purchase>().HasIndex(x => new { x.UserId, x.PaidPackId });
+        b.Entity<Purchase>().Property(x => x.PurchaseToken).HasMaxLength(400);
+        b.Entity<Purchase>().Property(x => x.ProductId).HasMaxLength(80);
         // Password reset codes: removed with the user; index finds a user's unused codes.
         b.Entity<PasswordReset>().HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<PasswordReset>().HasIndex(x => new { x.UserId, x.Used });

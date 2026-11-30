@@ -86,6 +86,23 @@ say "no token must be refused (expect 401)"
 curl -s -o /dev/null -w "%{http_code}\n" $B/api/categories
 
 say "cleanup: delete the Smoke Test category"
+say "paid packs"
+PK=$(curl -s -X POST $B/api/admin/packs -H "$J" -H "$A" -d '{"name":"Smoke Pack","category":"Smoke Test","subcategory":"Class 10","productId":"pack_smoke","priceText":"Rs 99","freeLevels":0}')
+echo "create pack (expect an id): $PK"
+echo "same product id again (expect 409): $(curl -s -o /dev/null -w "%{http_code}" -X POST $B/api/admin/packs -H "$J" -H "$A" -d '{"name":"Dup","category":"Smoke Test","subcategory":"Class 10","productId":"pack_smoke","priceText":"","freeLevels":0}')"
+echo "packs list (expect owned false, totalQuestions 4): $(curl -s $B/api/packs -H "$U" | jq -c '[.[] | select(.productId=="pack_smoke")] | .[0] | {owned, totalQuestions, freeLevels}')"
+echo "locked question is masked (expect locked true, empty answer): $(curl -s "$B/api/questions?category=Smoke%20Test&subcategory=Class%2010" -H "$U" | jq -c '.[0] | {locked, questionText, correctOptionId, options: (.options|length)}')"
+echo "admin still sees real content (expect locked false): $(curl -s "$B/api/questions?category=Smoke%20Test&subcategory=Class%2010" -H "$A" | jq -c '.[0] | {locked}')"
+LQ=$(curl -s "$B/api/questions?category=Smoke%20Test&subcategory=Class%2010" -H "$U" | jq -r '.[0].id')
+echo "exam with a locked question (expect 400): $(curl -s -o /dev/null -w "%{http_code}" -X POST $B/api/me/exams -H "$J" -H "$U" -d "{\"answers\":[{\"questionId\":$LQ,\"optionId\":\"a\"}],\"seconds\":5}")"
+echo "buy with a real-looking token in Test mode (expect 400): $(curl -s -o /dev/null -w "%{http_code}" -X POST $B/api/purchases -H "$J" -H "$U" -d '{"productId":"pack_smoke","purchaseToken":"abc"}')"
+echo "buy unknown product (expect 404): $(curl -s -o /dev/null -w "%{http_code}" -X POST $B/api/purchases -H "$J" -H "$U" -d '{"productId":"nope","purchaseToken":"TEST-1"}')"
+echo "buy the pack (expect owned true): $(curl -s -X POST $B/api/purchases -H "$J" -H "$U" -d '{"productId":"pack_smoke","purchaseToken":"TEST-smoke-1"}')"
+echo "after buying (expect locked false, answer present): $(curl -s "$B/api/questions?category=Smoke%20Test&subcategory=Class%2010" -H "$U" | jq -c '.[0] | {locked, hasAnswer: (.correctOptionId != "")}')"
+echo "buy again with the same token (expect 200): $(curl -s -o /dev/null -w "%{http_code}" -X POST $B/api/purchases -H "$J" -H "$U" -d '{"productId":"pack_smoke","purchaseToken":"TEST-smoke-1"}')"
+U2=$(curl -s -X POST $B/api/auth/register -H "$J" -d "{\"email\":\"smoke$RANDOM@test.com\",\"password\":\"secret1\"}" | jq -r .token)
+echo "another user uses the same token (expect 409): $(curl -s -o /dev/null -w "%{http_code}" -X POST $B/api/purchases -H "$J" -H "Authorization: Bearer $U2" -d '{"productId":"pack_smoke","purchaseToken":"TEST-smoke-1"}')"
+echo "other user still locked (expect true): $(curl -s "$B/api/questions?category=Smoke%20Test&subcategory=Class%2010" -H "Authorization: Bearer $U2" | jq -c '.[0].locked')"
 curl -s -o /dev/null -w "%{http_code}\n" -X DELETE $B/api/admin/categories/$CID -H "$A"
 
 say "admin web pages"

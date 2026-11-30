@@ -150,6 +150,39 @@ public class LevelProgress
 }
 
 /// <summary>One row per user: Daily Challenge streak (days in a row), best streak and the last date played.</summary>
+// Table PaidPacks. A "pack" = a paid part of the content: one subcategory (all its subjects) or one subject.
+// FreeLevels = how many levels of EVERY difficulty stay free as a preview (1 = level 1 of easy, medium and hard is free).
+// ProductId = the in-app product id created in Google Play Console (for example "pack_tnpsc_group4").
+// PriceText is only a label shown in the app (the real price comes from Google Play). Keep packs from overlapping each other.
+public class PaidPack
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public int SubcategoryId { get; set; }
+    public Subcategory? Subcategory { get; set; }
+    public int? SubjectId { get; set; }          // null = the whole subcategory; plain column, no foreign key (SQL Server cascade rule)
+    public string ProductId { get; set; } = "";
+    public string PriceText { get; set; } = "";
+    public int FreeLevels { get; set; } = 1;
+    public bool Enabled { get; set; } = true;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// Table Purchases. One row per pack a user bought. Status: "Valid" (unlocked) or "Revoked" (refund / admin removed it).
+// PurchaseToken is the token Google Play gives after paying (unique, so one payment cannot unlock two accounts).
+public class Purchase
+{
+    public int Id { get; set; }
+    public Guid UserId { get; set; }
+    public User? User { get; set; }
+    public int PaidPackId { get; set; }
+    public PaidPack? PaidPack { get; set; }
+    public string ProductId { get; set; } = "";
+    public string PurchaseToken { get; set; } = "";
+    public string Status { get; set; } = "Valid";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
 // Table ChallengeWins. One row per user + subcategory + subject + difficulty that the user has won in Challenge mode.
 // Wins counts every win (badge). Only the FIRST win of a row earns leaderboard bonus points (so repeating one level cannot farm points).
 // SubjectId has no foreign key on purpose (same reason as ExamResult: SQL Server cascade path rule).

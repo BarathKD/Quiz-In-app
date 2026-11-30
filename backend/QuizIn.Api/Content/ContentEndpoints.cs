@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using QuizIn.Api.Auth;
 using QuizIn.Api.Data;
 using QuizIn.Api.Models;
 
@@ -24,12 +26,20 @@ public record CategoryDto(
 /// </summary>
 public record OptionDto(string Id, string Text);
 
+/// <summary>Body of POST /api/admin/packs. Subject = null means the pack covers the whole subcategory.</summary>
+public record PackInput(string? Name, string? Category, string? Subcategory, string? Subject, string? ProductId, string? PriceText, int FreeLevels);
+
+/// <summary>Body of POST /api/purchases.</summary>
+public record PurchaseInput(string? ProductId, string? PurchaseToken);
+
 /// <summary>
 /// Question as sent by GET /api/questions. Category / Subcategory / Subject are names, not ids.
+/// Locked = true means the question is in a paid pack the user has not bought: text, options and answer are empty
+/// (the app only counts these questions to show the lock; the real content never leaves the server).
 /// </summary>
 public record QuestionDto(
     int Id, string Category, string Subcategory, string? Subject, string Difficulty,
-    string QuestionText, List<OptionDto> Options, string CorrectOptionId, string? Explanation);
+    string QuestionText, List<OptionDto> Options, string CorrectOptionId, string? Explanation, bool Locked = false);
 
 // Request bodies for the admin API. Fields are nullable so missing values can be checked.
 public record CategoryInput(string? Name, string? Description, int? TimerMinutes, double? BackgroundOpacity, int? SortOrder);
@@ -77,7 +87,8 @@ public static class ContentEndpoints
 
         // GET /api/questions?category=&subcategory=&subject=&difficulty=. Any logged-in user. All filters are optional.
         // ?subject= (present but empty) -> only questions without a subject; parameter absent -> any subject.
-        read.MapGet("/questions", async (HttpRequest req, AppDbContext db,
+        // Questions of paid packs that the user has not bought come back "masked" (Locked = true, no text / answer).
+        read.MapGet("/questions", async (HttpRequest req, AppDbContext db, ClaimsPrincipal user,
             string? category, string? subcategory, string? subject, string? difficulty) =>
         {
             var q = QuestionQuery(db);
@@ -91,7 +102,76 @@ public static class ContentEndpoints
             }
             // Stable order: the app slices this list into levels of 50
             var list = await q.OrderBy(x => x.Id).ToListAsync();
-            return Results.Ok(list.Select(ToDto));
+            // Hide the content of locked questions (admins see everything)
+            var locked = await PackAccess.LockedIdsAsync(db, AuthEndpoints.UserId(user), user.IsInRole("Admin"));
+            return Results.Ok(list.Select(x => locked.Contains(x.Id) ? ToLockedDto(x) : ToDto(x)));
+        });
+
+        // GET /api/packs. Any logged-in user. Returns 200 list of enabled packs:
+        // { id, name, category, subcategory, subject, productId, priceText, freeLevels, totalQuestions, owned }.
+        // The app uses it to draw the paywall and the lock icons. Error: 401.
+        read.MapGet("/packs", async (AppDbContext db, ClaimsPrincipal user) =>
+        {
+            var uid = AuthEndpoints.UserId(user);
+            var owned = uid == null ? new List<int>() : await PackAccess.OwnedPackIdsAsync(db, uid.Value);
+            var packs = await db.PaidPacks.AsNoTracking().Include(p => p.Subcategory).ThenInclude(s => s!.Category)
+                .Where(p => p.Enabled).OrderBy(p => p.Id).ToListAsync();
+            var result = new List<object>();
+            foreach (var p in packs)
+            {
+                var qs = db.Questions.AsNoTracking().Where(x => x.SubcategoryId == p.SubcategoryId);
+                if (p.SubjectId != null) qs = qs.Where(x => x.SubjectId == p.SubjectId);
+                var subject = p.SubjectId == null ? null
+                    : await db.Subjects.Where(s => s.Id == p.SubjectId).Select(s => s.Name).FirstOrDefaultAsync();
+                result.Add(new
+                {
+                    p.Id, p.Name, category = p.Subcategory!.Category!.Name, subcategory = p.Subcategory.Name, subject,
+                    p.ProductId, p.PriceText, p.FreeLevels, totalQuestions = await qs.CountAsync(), owned = owned.Contains(p.Id),
+                });
+            }
+            return Results.Ok(result);
+        });
+
+        // POST /api/purchases. Any logged-in user. Body: { productId, purchaseToken }.
+        // Unlocks the pack for the user. Returns 200 { packId, owned: true }.
+        // Errors: 400 invalid_purchase (missing fields), 404 pack_not_found, 409 token_used (token belongs to another user),
+        // 400 purchase_not_verified (real Google check not set up yet), 401.
+        // Billing:Mode = "Test" (appsettings) accepts tokens that start with "TEST-" so the flow can be tried without Google Play.
+        // Billing:Mode = "Play" is reserved for real Google Play verification (added before the Play Store release).
+        read.MapPost("/purchases", async (PurchaseInput input, AppDbContext db, ClaimsPrincipal user, IConfiguration cfg, IWebHostEnvironment env) =>
+        {
+            if (AuthEndpoints.UserId(user) is not Guid uid) return Results.Unauthorized();
+            if (string.IsNullOrWhiteSpace(input.ProductId) || string.IsNullOrWhiteSpace(input.PurchaseToken))
+                return Results.BadRequest(new { error = "invalid_purchase" });
+
+            var pack = await db.PaidPacks.FirstOrDefaultAsync(p => p.ProductId == input.ProductId && p.Enabled);
+            if (pack == null) return Results.NotFound(new { error = "pack_not_found" });
+
+            // Verify the payment. Only Test mode exists for now.
+            // Safety: without a setting, Test mode works only in Development, so production never accepts fake tokens
+            var mode = cfg["Billing:Mode"] ?? (env.IsDevelopment() ? "Test" : "Play");
+            var ok = mode == "Test" && input.PurchaseToken.StartsWith("TEST-");
+            if (!ok) return Results.BadRequest(new { error = "purchase_not_verified" });
+
+            // The same token cannot unlock another account
+            var existing = await db.Purchases.FirstOrDefaultAsync(x => x.PurchaseToken == input.PurchaseToken);
+            if (existing != null && existing.UserId != uid) return Results.Conflict(new { error = "token_used" });
+            if (existing == null)
+            {
+                // Already owns this pack with another token? Just report success.
+                var has = await db.Purchases.AnyAsync(x => x.UserId == uid && x.PaidPackId == pack.Id && x.Status == "Valid");
+                if (!has)
+                {
+                    db.Purchases.Add(new Purchase { UserId = uid, PaidPackId = pack.Id, ProductId = pack.ProductId, PurchaseToken = input.PurchaseToken });
+                    await db.SaveChangesAsync();
+                }
+            }
+            else if (existing.Status != "Valid")
+            {
+                existing.Status = "Valid"; // token came back valid again
+                await db.SaveChangesAsync();
+            }
+            return Results.Ok(new { packId = pack.Id, owned = true });
         });
 
         // ---------- Admin ----------
@@ -131,6 +211,44 @@ public static class ContentEndpoints
             if (input.TimerMinutes != null) cat.TimerMinutes = input.TimerMinutes.Value;
             if (input.BackgroundOpacity != null) cat.BackgroundOpacity = input.BackgroundOpacity.Value;
             if (input.SortOrder != null) cat.SortOrder = input.SortOrder.Value;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
+
+        // POST /api/admin/packs. Admin only. Body: PackInput { name, category, subcategory, subject?, productId, priceText, freeLevels }.
+        // Creates a paid pack. Returns 200 { id }. Errors: 400 invalid_pack (missing name / productId, bad freeLevels),
+        // 404 subcategory_not_found, 404 subject_not_found, 409 product_exists.
+        admin.MapPost("/packs", async (PackInput input, AppDbContext db) =>
+        {
+            if (string.IsNullOrWhiteSpace(input.Name) || string.IsNullOrWhiteSpace(input.ProductId)
+                || input.FreeLevels < 0 || input.FreeLevels > 50) return Results.BadRequest(new { error = "invalid_pack" });
+            var sub = await db.Subcategories.FirstOrDefaultAsync(s => s.Name == input.Subcategory && s.Category!.Name == input.Category);
+            if (sub == null) return Results.NotFound(new { error = "subcategory_not_found" });
+            int? subjectId = null;
+            if (!string.IsNullOrEmpty(input.Subject))
+            {
+                subjectId = await db.Subjects.Where(s => s.SubcategoryId == sub.Id && s.Name == input.Subject)
+                    .Select(s => (int?)s.Id).FirstOrDefaultAsync();
+                if (subjectId == null) return Results.NotFound(new { error = "subject_not_found" });
+            }
+            var productId = input.ProductId.Trim();
+            if (await db.PaidPacks.AnyAsync(p => p.ProductId == productId)) return Results.Conflict(new { error = "product_exists" });
+            var pack = new PaidPack
+            {
+                Name = input.Name.Trim(), SubcategoryId = sub.Id, SubjectId = subjectId, ProductId = productId,
+                PriceText = (input.PriceText ?? "").Trim(), FreeLevels = input.FreeLevels,
+            };
+            db.PaidPacks.Add(pack);
+            await db.SaveChangesAsync();
+            return Results.Ok(new { id = pack.Id });
+        });
+
+        // DELETE /api/admin/packs/{id}. Admin only. 404 if not found, 204 on success. Purchases of the pack are removed too.
+        admin.MapDelete("/packs/{id:int}", async (int id, AppDbContext db) =>
+        {
+            var pack = await db.PaidPacks.FindAsync(id);
+            if (pack == null) return Results.NotFound();
+            db.PaidPacks.Remove(pack);
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
@@ -409,6 +527,12 @@ public static class ContentEndpoints
         q.QuestionText,
         JsonSerializer.Deserialize<List<OptionDto>>(q.OptionsJson, Json) ?? new List<OptionDto>(),
         q.CorrectOptionId, q.Explanation);
+
+    // Same as ToDto but without the content: used for locked (unpaid) questions.
+    // Id and position stay the same so the app can still cut levels correctly.
+    internal static QuestionDto ToLockedDto(Question q) => new(
+        q.Id, q.Subcategory!.Category!.Name, q.Subcategory.Name, q.Subject?.Name, q.Difficulty,
+        "", new List<OptionDto>(), "", null, true);
 
     // Returns an error code (for the API answer) or null when the question is valid.
     private static string? Validate(QuestionInput i, bool requireTarget = true)
