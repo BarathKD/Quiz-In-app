@@ -23,6 +23,11 @@ export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || "").replace(/\/+
 // server mode (utils/server.js) or local mode (utils/storage.js on the phone).
 export const USE_SERVER = API_BASE_URL.length > 0;
 
+// BILLING_TEST: true = "Buy" works without Google Play (fake TEST- token, server must run in Test billing mode).
+// Only for development. Real purchases need the Google Play Billing library (EAS dev build) - see utils/billing.js.
+// Set EXPO_PUBLIC_BILLING_MODE=test to force it, otherwise it is on only while developing (__DEV__).
+export const BILLING_TEST = process.env.EXPO_PUBLIC_BILLING_MODE === "test" || __DEV__;
+
 // Where the "Update the app" screen sends players (works once the app is published).
 // PLAY_STORE_URL: Play Store page opened by the "Update the app" screen.
 export const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.barath78.Quizin";

@@ -155,6 +155,7 @@ const mapQuestion = (q) => ({
   options: q.options,
   correctOptionId: q.correctOptionId,
   explanation: q.explanation || "",
+  locked: !!q.locked, // true = inside a paid pack the user has not bought (no text / answer)
 });
 
 // getAllQuestions: all questions (cached).
@@ -469,6 +470,26 @@ server.submitExam = async (userId, answers, seconds) => {
 };
 // submitExam is exported only in server mode. In local mode it does nothing and returns null.
 export const submitExam = USE_SERVER ? server.submitExam : async () => null;
+
+// --- Paid packs (server mode only) ---
+// getPacks: list of enabled paid packs { id, name, category, subcategory, subject, productId, priceText, freeLevels, totalQuestions, owned }.
+// Not cached on purpose: "owned" must be fresh. Returns [] when offline or in local mode.
+server.getPacks = async () => {
+  try {
+    return await request("GET", "/api/packs");
+  } catch (error) {
+    return [];
+  }
+};
+// purchasePack: tells the server about a payment so it unlocks the pack. Returns true on success.
+// After success the saved question lists are cleared, because locked questions now have their real content.
+server.purchasePack = async (productId, purchaseToken) => {
+  await request("POST", "/api/purchases", { productId, purchaseToken });
+  await clearCaches();
+  return true;
+};
+export const getPacks = USE_SERVER ? server.getPacks : async () => [];
+export const purchasePack = USE_SERVER ? server.purchasePack : async () => false;
 
 // --- Password reset (used by the login screens) ---
 // Forgot password (server mode only): e-mail a 6-digit code, then set a new password with it.

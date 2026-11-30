@@ -69,7 +69,8 @@ export default function ExamScreen({ navigation, route }) {
   const prepare = useCallback(async () => {
     goPhase("loading");
     try {
-      const all = await getQuestionsByFilter(category, subcategory, subject || null);
+      // Questions of unbought paid packs have no content, so they are left out of the test
+      const all = (await getQuestionsByFilter(category, subcategory, subject || null)).filter((q) => !q.locked);
       const picked = shuffle(all).slice(0, gameSettings.examQuestionCount);
       questionsRef.current = picked;
       setQuestions(picked);

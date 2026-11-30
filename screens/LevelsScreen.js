@@ -18,7 +18,7 @@ import Header from "../components/header";
 import BottomNav from "../components/BottomNav";
 import FadeInUp from "../components/FadeInUp";
 import PressableScale from "../components/PressableScale";
-import { getQuestionsByFilter, getUserProgress, passMarkFor, gameSettings } from "../utils/api";
+import { getQuestionsByFilter, getUserProgress, passMarkFor, gameSettings, getPacks } from "../utils/api";
 import { useLang } from "../utils/i18n";
 import { colors, difficultyColors, shadow } from "../utils/theme";
 
@@ -87,6 +87,8 @@ export default function LevelsScreen({ navigation, route }) {
           start,
           end,
           count: end - start,
+          // Paid level the user has not bought: the server sent these questions without content
+          paidLocked: filteredQuestions.slice(start, end).some((q) => q.locked),
         });
       }
 
@@ -102,6 +104,7 @@ export default function LevelsScreen({ navigation, route }) {
   // Level 1 is always open; the next level opens after the previous one is passed.
   const isLevelUnlocked = (level) => {
     if (user?.isAdmin) return true;
+    if (level.paidLocked) return false;
     if (level.levelNumber === 1) return true;
     return !!passedLevels[level.levelNumber - 1];
   };
@@ -111,7 +114,16 @@ export default function LevelsScreen({ navigation, route }) {
   //  - challenge mode off -> go straight to Quiz (practice)
   //  - challenge mode on -> ask the user: Practice or Challenge (pass mark from passMarkFor in utils/api.js)
   // QuizScreen decides its rules from the "mode" param.
-  const handleLevelPress = (level) => {
+  const handleLevelPress = async (level) => {
+    // Paid level: find the pack that covers this subject / subcategory and open the paywall
+    if (level.paidLocked) {
+      const packs = await getPacks();
+      const pack = packs.find((p) => !p.owned && p.category === category && p.subcategory === subcategory
+        && (p.subject === null || p.subject === (subject || null)));
+      if (pack) navigation.navigate("Paywall", { pack, user });
+      else Alert.alert(t("levelLockedTitle"), t("packLockedMsg"));
+      return;
+    }
     if (!isLevelUnlocked(level)) {
       Alert.alert(t("levelLockedTitle"), t("levelLockedMsg", { n: level.levelNumber - 1 }));
       return;

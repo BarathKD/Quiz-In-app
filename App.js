@@ -37,6 +37,7 @@ import DailyChallengeScreen from "./screens/DailyChallengeScreen";
 import ReviewScreen from "./screens/ReviewScreen";
 import AchievementsScreen from "./screens/AchievementsScreen";
 import SplashScreen from "./screens/SplashScreen";
+import PaywallScreen from "./screens/PaywallScreen";
 import Constants from "expo-constants";
 import { initStorageWithSample, loadGameSettings, gameSettings, flushPendingWrites } from "./utils/api";
 import { compareVersions } from "./utils/version";
@@ -145,6 +146,7 @@ export default function App() {
             <Stack.Screen name="Difficulty" component={DifficultyScreen} />
             <Stack.Screen name="Levels" component={LevelsScreen} />
             <Stack.Screen name="Exam" component={ExamScreen} />
+            <Stack.Screen name="Paywall" component={PaywallScreen} />
             <Stack.Screen name="Quiz" component={QuizScreen} />
             <Stack.Screen name="QuizSummary" component={QuizSummaryScreen} />
             <Stack.Screen name="Leaderboard" component={LeaderboardScreen} />

@@ -152,6 +152,15 @@ const strings = {
     questionsCount: "{n} கேள்விகள்",
     levelLockedTitle: "நிலை பூட்டப்பட்டுள்ளது",
     levelLockedMsg: "இதைத் திறக்க முதலில் நிலை {n}-ஐ முடிக்கவும்.",
+    // --- Paid packs (LevelsScreen, PaywallScreen) ---
+    packTitle: "முழு தொகுப்பு",
+    packBuy: "வாங்கு",
+    packQuestions: "{n} கேள்விகள்",
+    packFreePreview: "ஒவ்வொரு சிரம நிலையிலும் முதல் {n} நிலை இலவசம்",
+    packUnlocked: "தொகுப்பு திறக்கப்பட்டது!",
+    packBuyFailed: "வாங்குதல் முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    packBuyNotReady: "வாங்கும் வசதி விரைவில் வரும்.",
+    packLockedMsg: "இந்த நிலை கட்டண தொகுப்பில் உள்ளது. திறக்க தொகுப்பை வாங்கவும்.",
     // --- Quiz screen texts (QuizScreen) ---
     loadingQuestions: "கேள்விகள் ஏற்றப்படுகின்றன...",
     noQuestions: "கேள்விகள் எதுவும் இல்லை",
@@ -444,6 +453,15 @@ const strings = {
     questionsCount: "{n} Questions",
     levelLockedTitle: "Level locked",
     levelLockedMsg: "Pass Level {n} first to unlock this level.",
+    // --- Paid packs (LevelsScreen, PaywallScreen) ---
+    packTitle: "Full pack",
+    packBuy: "Buy",
+    packQuestions: "{n} questions",
+    packFreePreview: "First {n} level(s) of every difficulty are free",
+    packUnlocked: "Pack unlocked!",
+    packBuyFailed: "Purchase failed. Please try again.",
+    packBuyNotReady: "Buying will be available soon.",
+    packLockedMsg: "This level is in a paid pack. Buy the pack to unlock it.",
     // --- Quiz screen texts (QuizScreen) ---
     loadingQuestions: "Loading questions...",
     noQuestions: "No questions available",
