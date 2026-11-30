@@ -73,6 +73,8 @@ Run: `git pull`, `npm install`, `npx expo start -c`, open in Expo Go.
 - [ ] App: lock icon + paywall screen, restore purchases
 - [ ] Store / Premium page: unlock levels, remove ads, purchase history, restore purchases
 - [ ] Admin: Paid content manager + purchases list
+- Done (test mode): paid unit = pack (subcategory or subject, `FreeLevels` free per difficulty). Backend `PaidPack`/`Purchase`, locked questions masked in GET /api/questions, `/api/packs`, `/api/purchases` (`Billing:Mode` Test accepts `TEST-` tokens, Development only by default), admin page `/admin/packs`, app `PaywallScreen` + level lock + `utils/billing.js`, exam/daily skip locked. CI smoke tests cover it.
+- [ ] Still to do: real Google Play verification on the server (Play Developer API), real purchase in `utils/billing.js` (react-native-iap), restore purchases, purchases list in admin
 - [ ] Needs a dev build (EAS), will not work in Expo Go
 
 ### Phase 4: Ads
