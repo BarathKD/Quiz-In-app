@@ -1,0 +1,106 @@
+@* Paid packs page. Route: GET /admin/packs (AdminPacksController.Index). Model: list of PackRowVm. ViewBag.Subcategories fills the form. *@
+@model List<PackRowVm>
+@{
+    ViewData["Title"] = "Paid packs";
+    var subs = (List<Subcategory>)ViewBag.Subcategories;
+}
+<div class="page-head"><h1>Paid packs</h1></div>
+
+@* Short help: how a pack works *@
+<div class="card">
+  <p class="muted">A pack locks one subcategory (or one subject). Players get a free preview of <b>Free levels</b> per difficulty; the rest needs a purchase. Product id must match the in-app product you create in Google Play Console. Disabling a pack makes it free again.</p>
+</div>
+
+@* Form: create a pack. Posts to POST /admin/packs (AdminPacksController.Create). *@
+<form method="post" action="/admin/packs" class="card">
+  @Html.AntiForgeryToken()
+  <h2 class="card-title">New pack</h2>
+  <div class="form-grid">
+    <div class="field">
+      <label for="name">Pack name</label>
+      <input id="name" name="name" maxlength="120" required>
+    </div>
+    <div class="field">
+      <label for="subcategoryId">Subcategory</label>
+      <select id="subcategoryId" name="subcategoryId" required>
+        @foreach (var s in subs)
+        {
+          <option value="@s.Id">@s.Category!.Name / @s.Name</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="subjectId">Subject (optional)</label>
+      <select id="subjectId" name="subjectId">
+        <option value="0">Whole subcategory</option>
+        @foreach (var s in subs)
+        {
+          foreach (var j in s.Subjects.OrderBy(x => x.Id))
+          {
+            <option value="@j.Id">@s.Category!.Name / @s.Name / @j.Name</option>
+          }
+        }
+      </select>
+      <span class="hint">If you pick a subject, it must belong to the subcategory chosen above.</span>
+    </div>
+    <div class="field">
+      <label for="productId">Product id</label>
+      <input id="productId" name="productId" maxlength="80" placeholder="pack_tnpsc_group4" required>
+    </div>
+    <div class="field">
+      <label for="priceText">Price label</label>
+      <input id="priceText" name="priceText" maxlength="40" placeholder="Rs 99">
+    </div>
+    <div class="field">
+      <label for="freeLevels">Free levels per difficulty</label>
+      <input id="freeLevels" name="freeLevels" type="number" min="0" max="50" value="1">
+    </div>
+  </div>
+  <button class="btn" type="submit">Create pack</button>
+</form>
+
+@* Table of existing packs *@
+<div class="card">
+  <h2 class="card-title">Packs</h2>
+  @if (Model.Count == 0)
+  {
+    <p class="muted">No packs yet. Everything is free.</p>
+  }
+  else
+  {
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Name</th><th>Covers</th><th>Product id</th><th>Price</th><th class="num">Free levels</th><th class="num">Questions</th><th class="num">Buyers</th><th>Status</th><th class="col-actions"></th></tr></thead>
+        <tbody>
+        @foreach (var r in Model)
+        {
+          <tr>
+            <td>@r.Pack.Name</td>
+            <td>@r.Category / @r.Subcategory@(r.Subject != null ? " / " + r.Subject : "")</td>
+            <td>@r.Pack.ProductId</td>
+            <td>@r.Pack.PriceText</td>
+            <td class="num">@r.Pack.FreeLevels</td>
+            <td class="num">@r.Questions</td>
+            <td class="num">@r.Buyers</td>
+            <td>@(r.Pack.Enabled ? "Active" : "Disabled")</td>
+            <td class="col-actions">
+              <div class="actions">
+                @* POST /admin/packs/{id}/toggle *@
+                <form method="post" action="/admin/packs/@r.Pack.Id/toggle">
+                  @Html.AntiForgeryToken()
+                  <button class="btn btn-secondary btn-sm" type="submit">@(r.Pack.Enabled ? "Disable" : "Enable")</button>
+                </form>
+                @* POST /admin/packs/{id}/delete (refused when there are purchases) *@
+                <form method="post" action="/admin/packs/@r.Pack.Id/delete" onsubmit="return confirm('Delete this pack?');">
+                  @Html.AntiForgeryToken()
+                  <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

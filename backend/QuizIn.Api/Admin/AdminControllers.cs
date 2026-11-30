@@ -885,3 +885,119 @@ public class AdminReportsController : Controller
         return Redirect("/admin/reports");
     }
 }
+
+
+// ---------------- Paid packs ----------------
+/// <summary>View model for the Packs page: one row per pack with its counts.</summary>
+public class PackRowVm
+{
+    public PaidPack Pack { get; set; } = null!;
+    public string Category { get; set; } = "";
+    public string Subcategory { get; set; } = "";
+    public string? Subject { get; set; }
+    public int Questions { get; set; }   // all questions inside the pack
+    public int Buyers { get; set; }      // users with a Valid purchase
+}
+
+/// <summary>
+/// Admin pages for paid packs. Route: /admin/packs.
+/// A pack = one subcategory (or one subject of it). Users see a free preview (FreeLevels per difficulty), the rest needs a purchase.
+/// </summary>
+[Route("admin/packs")]
+[AutoValidateAntiforgeryToken]
+[Authorize(AuthenticationSchemes = AdminHelpers.Scheme, Roles = "Admin")]
+public class AdminPacksController : Controller
+{
+    private readonly AppDbContext _db;
+    public AdminPacksController(AppDbContext db) => _db = db;
+
+    // GET /admin/packs. Lists all packs and shows the "new pack" form (view: Index).
+    [HttpGet("")]
+    public async Task<IActionResult> Index()
+    {
+        var packs = await _db.PaidPacks.AsNoTracking().Include(p => p.Subcategory).ThenInclude(s => s!.Category)
+            .OrderBy(p => p.Id).ToListAsync();
+        var rows = new List<PackRowVm>();
+        foreach (var p in packs)
+        {
+            var q = _db.Questions.AsNoTracking().Where(x => x.SubcategoryId == p.SubcategoryId);
+            if (p.SubjectId != null) q = q.Where(x => x.SubjectId == p.SubjectId);
+            rows.Add(new PackRowVm
+            {
+                Pack = p, Category = p.Subcategory!.Category!.Name, Subcategory = p.Subcategory.Name,
+                Subject = p.SubjectId == null ? null : await _db.Subjects.Where(s => s.Id == p.SubjectId).Select(s => s.Name).FirstOrDefaultAsync(),
+                Questions = await q.CountAsync(),
+                Buyers = await _db.Purchases.CountAsync(x => x.PaidPackId == p.Id && x.Status == "Valid"),
+            });
+        }
+        // Choices for the form: every subcategory, and every subject
+        ViewBag.Subcategories = await _db.Subcategories.AsNoTracking().Include(s => s.Category).Include(s => s.Subjects)
+            .OrderBy(s => s.Category!.Name).ThenBy(s => s.Name).ToListAsync();
+        return View(rows);
+    }
+
+    // POST /admin/packs. Creates a pack. subjectId = 0 means the whole subcategory. Redirects back with a message.
+    [HttpPost("")]
+    public async Task<IActionResult> Create(string name, int subcategoryId, int subjectId, string productId, string? priceText, int freeLevels)
+    {
+        productId = (productId ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(name) || productId == "" || freeLevels < 0 || freeLevels > 50)
+        {
+            TempData["Err"] = "Name and product id are required, and free levels must be 0 to 50.";
+            return Redirect("/admin/packs");
+        }
+        if (!await _db.Subcategories.AnyAsync(s => s.Id == subcategoryId))
+        {
+            TempData["Err"] = "Choose a subcategory.";
+            return Redirect("/admin/packs");
+        }
+        // The subject (when chosen) must belong to the chosen subcategory
+        if (subjectId != 0 && !await _db.Subjects.AnyAsync(s => s.Id == subjectId && s.SubcategoryId == subcategoryId))
+        {
+            TempData["Err"] = "That subject is not in the chosen subcategory.";
+            return Redirect("/admin/packs");
+        }
+        if (await _db.PaidPacks.AnyAsync(p => p.ProductId == productId))
+        {
+            TempData["Err"] = "A pack with this product id already exists.";
+            return Redirect("/admin/packs");
+        }
+        _db.PaidPacks.Add(new PaidPack
+        {
+            Name = name.Trim(), SubcategoryId = subcategoryId, SubjectId = subjectId == 0 ? null : subjectId,
+            ProductId = productId, PriceText = (priceText ?? "").Trim(), FreeLevels = freeLevels,
+        });
+        await _db.SaveChangesAsync();
+        TempData["Msg"] = "Pack created.";
+        return Redirect("/admin/packs");
+    }
+
+    // POST /admin/packs/{id}/toggle. Enables or disables a pack. A disabled pack is free for everyone.
+    [HttpPost("{id:int}/toggle")]
+    public async Task<IActionResult> Toggle(int id)
+    {
+        var pack = await _db.PaidPacks.FindAsync(id);
+        if (pack == null) return NotFound();
+        pack.Enabled = !pack.Enabled;
+        await _db.SaveChangesAsync();
+        TempData["Msg"] = pack.Enabled ? "Pack enabled (content is locked again)." : "Pack disabled (content is free for everyone).";
+        return Redirect("/admin/packs");
+    }
+
+    // POST /admin/packs/{id}/delete. Deletes a pack, but only when nobody has bought it (to protect paying users).
+    [HttpPost("{id:int}/delete")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var pack = await _db.PaidPacks.FindAsync(id);
+        if (pack == null) return NotFound();
+        if (await _db.Purchases.AnyAsync(x => x.PaidPackId == id))
+        {
+            TempData["Err"] = "This pack has purchases. Disable it instead of deleting.";
+            return Redirect("/admin/packs");
+        }
+        _db.PaidPacks.Remove(pack);
+        await _db.SaveChangesAsync();
+        TempData["Msg"] = "Pack deleted.";
+        return Redirect("/admin/packs");
+    }
+}

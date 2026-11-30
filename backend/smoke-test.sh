@@ -115,6 +115,6 @@ TOKEN=$(curl -s -c $JAR $B/admin/login | grep -o 'name="__RequestVerificationTok
 LOGIN=$(curl -s -o /dev/null -w "%{http_code}" -b $JAR -c $JAR -X POST $B/admin/login \
   --data-urlencode "__RequestVerificationToken=$TOKEN" --data-urlencode "Email=admin@quizin.local" --data-urlencode "Password=Admin@12345")
 echo "admin web login (expect 302): $LOGIN"
-for P in /admin /admin/content /admin/questions /admin/questions/new /admin/import /admin/import/history /admin/import/template /admin/questions/export /admin/users /admin/reports /admin/settings; do
+for P in /admin /admin/content /admin/questions /admin/questions/new /admin/import /admin/import/history /admin/import/template /admin/questions/export /admin/users /admin/packs /admin/reports /admin/settings; do
   echo "$P (expect 200): $(curl -s -o /dev/null -w "%{http_code}" -b $JAR $B$P)"
 done
