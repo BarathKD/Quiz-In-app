@@ -80,7 +80,7 @@ Run: `git pull`, `npm install`, `npx expo start -c`, open in Expo Go.
 ### Phase 4: Ads
 - [ ] AdMob account + app id; library `react-native-google-mobile-ads` (EAS dev build required)
 - [ ] Banner on Categories/Levels, interstitial after quiz summary (frequency-capped), optional rewarded ad "unlock one level"
-- [ ] Admin panel Ads control: ads on/off, interstitial frequency, which screens
+- [x] Admin panel Ads control (done): master switch, banner, interstitial every N quizzes, rewarded revive, hide ads for buyers. App rules in `utils/ads.js`, `components/AdBanner.js` placeholder (real AdMob SDK still to add in the SHOW spots)
 - [ ] Paid users: no ads (optional, decide)
 - [ ] Use Google test ad IDs until the app is approved
 - [ ] Rewarded ad: watch to unlock one level or get a hint (appears on Store page too)
