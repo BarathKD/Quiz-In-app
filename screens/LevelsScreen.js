@@ -16,6 +16,7 @@ import { View, Text, StyleSheet, ScrollView, Alert, ActivityIndicator } from "re
 import { Ionicons } from "@expo/vector-icons";
 import Header from "../components/header";
 import BottomNav from "../components/BottomNav";
+import AdBanner from "../components/AdBanner";
 import FadeInUp from "../components/FadeInUp";
 import PressableScale from "../components/PressableScale";
 import { getQuestionsByFilter, getUserProgress, passMarkFor, gameSettings, getPacks } from "../utils/api";
@@ -238,6 +239,8 @@ export default function LevelsScreen({ navigation, route }) {
           </View>
         )}
       </ScrollView>
+      {/* Banner ad slot (shows nothing when ads are off) */}
+      <AdBanner />
       {/* Bottom tab bar; "categories" tab stays highlighted */}
       <BottomNav navigation={navigation} user={user} activeTab="categories" />
     </View>

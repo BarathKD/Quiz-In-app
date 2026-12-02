@@ -55,6 +55,12 @@ export const gameSettings = {
   examMinutes: 30,
   examNegativePercent: 25,
   examPassMark: 40,
+  adsEnabled: true, // ads control from the admin Settings page (read by utils/ads.js)
+  adsBannerEnabled: true,
+  adsInterstitialEnabled: true,
+  adsInterstitialEvery: 3,
+  adsRewardedEnabled: true,
+  adsHideForBuyers: true,
   reminderEnabled: true, // the daily reminder is controlled from the admin Settings page
   reminderHour: 20,
   reminderMinute: 0,

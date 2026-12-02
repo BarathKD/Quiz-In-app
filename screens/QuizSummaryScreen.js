@@ -13,6 +13,7 @@ import Header from "../components/header";
 import FadeInUp from "../components/FadeInUp";
 import PressableScale from "../components/PressableScale";
 import { gameSettings, getDailyStatus } from "../utils/api";
+import { maybeShowInterstitial } from "../utils/ads";
 import { useLang } from "../utils/i18n";
 import { colors, fonts, shadow } from "../utils/theme";
 
@@ -24,6 +25,8 @@ export default function QuizSummaryScreen({ route, navigation }) {
   // --- Route params with safe defaults (the screen must not crash if a param is missing) ---
   const { t } = useLang();
   const params = route?.params || {};
+  // Full-screen ad rule (every N finished quizzes, admin controlled). Runs once when the summary opens.
+  useEffect(() => { maybeShowInterstitial(); }, []);
   const {
     score = 0,
     totalQuestions = 0,

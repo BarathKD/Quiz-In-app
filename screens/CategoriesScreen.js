@@ -17,6 +17,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Header from "../components/header";
 import BottomNav from "../components/BottomNav";
+import AdBanner from "../components/AdBanner";
+import { refreshAdsFree } from "../utils/ads";
 import LanguageToggle from "../components/LanguageToggle";
 import FadeInUp from "../components/FadeInUp";
 import PressableScale from "../components/PressableScale";
@@ -55,6 +57,7 @@ export default function CategoriesScreen({ navigation, route }) {
   useEffect(() => {
     loadCategories();
     loadExtras();
+    refreshAdsFree(); // buyers may see no ads (admin setting)
     const unsubscribe = navigation.addListener("focus", loadExtras);
     return unsubscribe;
   }, []);
@@ -202,6 +205,8 @@ export default function CategoriesScreen({ navigation, route }) {
       )}
 
       {/* Bottom tab bar; activeTab decides which tab is highlighted */}
+      {/* Banner ad slot (shows nothing when ads are off) */}
+      <AdBanner />
       <BottomNav navigation={navigation} user={user} activeTab={activeTab} />
     </View>
   );

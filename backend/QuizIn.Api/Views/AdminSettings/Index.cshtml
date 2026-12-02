@@ -150,6 +150,41 @@
     </div>
   </div>
 
+  @* Section: ads control. Same checkbox trick as above (hidden false input after the checkbox). Read by the app in utils/ads.js. *@
+  <div class="card">
+    <h2 class="card-title">Ads</h2>
+    <p class="muted">Controls every ad in the app without a new release. Real ads start only after AdMob is added to the app; until then these switches are ready and waiting.</p>
+    <div class="field">
+      <label class="check"><input type="checkbox" name="AdsEnabled" value="true" checked="@Model.AdsEnabled"> Ads are on (master switch)</label>
+      <input type="hidden" name="AdsEnabled" value="false">
+      <span class="hint">When off, no ad of any kind is shown.</span>
+    </div>
+    <div class="field">
+      <label class="check"><input type="checkbox" name="AdsBannerEnabled" value="true" checked="@Model.AdsBannerEnabled"> Banner ads</label>
+      <input type="hidden" name="AdsBannerEnabled" value="false">
+    </div>
+    <div class="field">
+      <label class="check"><input type="checkbox" name="AdsInterstitialEnabled" value="true" checked="@Model.AdsInterstitialEnabled"> Full-screen ads after a quiz</label>
+      <input type="hidden" name="AdsInterstitialEnabled" value="false">
+    </div>
+    <div class="field">
+      <label class="check"><input type="checkbox" name="AdsRewardedEnabled" value="true" checked="@Model.AdsRewardedEnabled"> Watch-an-ad revive in Challenge mode</label>
+      <input type="hidden" name="AdsRewardedEnabled" value="false">
+      <span class="hint">When off, the revive is given without an ad.</span>
+    </div>
+    <div class="field">
+      <label class="check"><input type="checkbox" name="AdsHideForBuyers" value="true" checked="@Model.AdsHideForBuyers"> No ads for players who bought a pack</label>
+      <input type="hidden" name="AdsHideForBuyers" value="false">
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="AdsInterstitialEvery">Full-screen ad after every N quizzes</label>
+        <input id="AdsInterstitialEvery" name="AdsInterstitialEvery" type="number" min="1" max="20" value="@Num(Model.AdsInterstitialEvery)">
+        <span class="hint">1 to 20. 3 = after every third finished quiz.</span>
+      </div>
+    </div>
+  </div>
+
   @* Section: daily reminder notification time and text (Tamil and English). *@
   <div class="card">
     <h2 class="card-title">Daily reminder notification</h2>

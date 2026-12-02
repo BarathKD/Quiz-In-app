@@ -58,6 +58,15 @@ public class GameSettings
     public string ReminderBodyTa { get; set; } = "இன்றைய தினசரி சவாலை முடித்து உங்கள் streak-ஐ காப்பாற்றுங்கள்!";
     public string ReminderBodyEn { get; set; } = "Finish today's daily challenge and keep your streak alive!";
 
+    // Ads control (admin: Settings > Ads). The app reads these in utils/ads.js. AdsEnabled is the master switch: when off, no ad is shown anywhere.
+    // AdsInterstitialEvery = show a full-screen ad after every N finished quizzes. AdsHideForBuyers = players who bought any pack see no ads.
+    public bool AdsEnabled { get; set; } = true;
+    public bool AdsBannerEnabled { get; set; } = true;
+    public bool AdsInterstitialEnabled { get; set; } = true;
+    public int AdsInterstitialEvery { get; set; } = 3;
+    public bool AdsRewardedEnabled { get; set; } = true;
+    public bool AdsHideForBuyers { get; set; } = true;
+
     // Trims a text setting, cuts it to a maximum length and uses the default when it is empty.
     private static string Text(string? value, string fallback, int max)
     {
@@ -87,6 +96,7 @@ public class GameSettings
         ExamMinutes = Math.Clamp(ExamMinutes, 1, 240);
         ExamNegativePercent = Math.Clamp(ExamNegativePercent, 0, 100);
         ExamPassMark = Math.Clamp(ExamPassMark, 1, 100);
+        AdsInterstitialEvery = Math.Clamp(AdsInterstitialEvery, 1, 20);
         var defaults = new GameSettings();
         ReminderHour = Math.Clamp(ReminderHour, 0, 23);
         ReminderMinute = Math.Clamp(ReminderMinute, 0, 59);

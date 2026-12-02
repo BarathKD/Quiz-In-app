@@ -10,6 +10,7 @@ import { Ionicons } from "@expo/vector-icons";
 import Header from "../components/header";
 import PressableScale from "../components/PressableScale";
 import { buyPack } from "../utils/billing";
+import { refreshAdsFree } from "../utils/ads";
 import { useLang } from "../utils/i18n";
 import { colors, shadow } from "../utils/theme";
 
@@ -26,6 +27,7 @@ export default function PaywallScreen({ navigation, route }) {
     const result = await buyPack(pack, user?.id);
     setBusy(false);
     if (result.ok) {
+      refreshAdsFree(); // buyers may see no ads (admin setting)
       Alert.alert(t("success"), t("packUnlocked"), [{ text: "OK", onPress: () => navigation.goBack() }]);
     } else if (result.reason === "not_available") {
       Alert.alert(t("error"), t("packBuyNotReady"));
