@@ -244,3 +244,8 @@ Goal: put `backend/QuizIn.Api` online with HTTPS so the Play Store app (and the 
 - Is it better to switch the database to PostgreSQL (cheaper hosting) before launch, or keep SQL Server (the author's main skill)?
 - Should images go to Azure Blob Storage from day one?
 - Any security gaps in: JWT without revoke, rate limits, admin cookie login, import endpoints?
+
+## Database migrations (done)
+- Production = SQL Server with EF migrations (`backend/QuizIn.Api/Data/Migrations`, SQL Server only). SQLite (local dev) still uses EnsureCreated: after a schema change delete `quizin.db*`.
+- After ANY change to `Models/Entities.cs` or `Data/AppDbContext.cs`: GitHub > Actions > "Add EF migration" > Run workflow (choose branch, give a name like `AddSomething`). It commits the migration; then `git pull`.
+- CI job "SQL Server smoke test" runs the whole smoke test against a real SQL Server using these migrations.
