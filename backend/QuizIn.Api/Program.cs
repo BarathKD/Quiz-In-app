@@ -125,8 +125,11 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    if (db.Database.GetMigrations().Any()) db.Database.Migrate();
-    else db.Database.EnsureCreated(); // first run before any migration has been created
+    // Production (SQL Server) uses migrations, so later schema changes update the live database safely.
+    // The migrations are written for SQL Server only, so SQLite (local development) keeps using EnsureCreated:
+    // after a schema change on SQLite, delete quizin.db and start again.
+    if (provider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase) && db.Database.GetMigrations().Any()) db.Database.Migrate();
+    else db.Database.EnsureCreated(); // SQLite, or SQL Server before the first migration exists
 
     // First admin: created only if Admin:Email and Admin:Password are set and that user does not exist yet.
     // If you cannot log in to /admin, check these two settings.

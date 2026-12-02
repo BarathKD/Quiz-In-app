@@ -1,0 +1,41 @@
+name: Add EF migration
+
+# Manual workflow: creates a new SQL Server migration from the current model classes and commits it to the branch.
+# Run it after you change Models/Entities.cs or Data/AppDbContext.cs (a schema change). Needs no local dotnet.
+# How: GitHub > Actions > "Add EF migration" > Run workflow > choose the branch and type a name (for example AddPaidPacks).
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Migration name (letters only, for example InitialCreate)
+        required: true
+        default: InitialCreate
+
+permissions:
+  contents: write
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Install dotnet-ef
+        run: dotnet tool install --global dotnet-ef --version 8.0.11
+      - name: Create the migration (SQL Server provider, no database connection needed)
+        env:
+          Database__Provider: SqlServer
+          ConnectionStrings__Default: Server=localhost;Database=QuizIn;User Id=sa;Password=Dummy_Passw0rd!;TrustServerCertificate=True
+          Jwt__Key: migration-design-time-key-0123456789-abcdef-0123456789
+        run: |
+          cd backend/QuizIn.Api
+          dotnet ef migrations add "${{ github.event.inputs.name }}" --output-dir Data/Migrations
+      - name: Commit the migration
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add backend/QuizIn.Api/Data/Migrations
+          git commit -m "Add EF migration ${{ github.event.inputs.name }}"
+          git push

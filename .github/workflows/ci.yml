@@ -31,6 +31,45 @@ jobs:
         if: always()
         run: cat /tmp/api.log || true
 
+  # Runs the same smoke test against a real SQL Server (the production database), using the EF migrations.
+  sqlserver:
+    name: SQL Server smoke test
+    runs-on: ubuntu-latest
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Ci_Passw0rd!2024
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Ci_Passw0rd!2024 -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build
+        run: dotnet build backend/QuizIn.Api/QuizIn.Api.csproj -c Release
+      - name: Start the API on SQL Server and run the smoke test
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          Database__Provider: SqlServer
+          ConnectionStrings__Default: Server=localhost,1433;Database=QuizIn;User Id=sa;Password=Ci_Passw0rd!2024;TrustServerCertificate=True
+        run: |
+          cd backend/QuizIn.Api
+          dotnet run -c Release --no-build --urls http://localhost:5080 > /tmp/api.log 2>&1 &
+          ok=0
+          for i in $(seq 1 40); do curl -sf http://localhost:5080/health && ok=1 && break; sleep 2; done
+          if [ "$ok" != "1" ]; then echo "API did not start"; cat /tmp/api.log; exit 1; fi
+          cd ../..
+          bash backend/smoke-test.sh
+      - name: API log
+        if: always()
+        run: cat /tmp/api.log || true
+
   app:
     name: App bundle check
     runs-on: ubuntu-latest
