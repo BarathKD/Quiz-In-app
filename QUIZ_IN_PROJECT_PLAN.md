@@ -249,3 +249,7 @@ Goal: put `backend/QuizIn.Api` online with HTTPS so the Play Store app (and the 
 - Production = SQL Server with EF migrations (`backend/QuizIn.Api/Data/Migrations`, SQL Server only). SQLite (local dev) still uses EnsureCreated: after a schema change delete `quizin.db*`.
 - After ANY change to `Models/Entities.cs` or `Data/AppDbContext.cs`: GitHub > Actions > "Add EF migration" > Run workflow (choose branch, give a name like `AddSomething`). It commits the migration; then `git pull`.
 - CI job "SQL Server smoke test" runs the whole smoke test against a real SQL Server using these migrations.
+
+## Deployment (kit ready)
+- Chosen: cheap VPS + SQLite, automated. Files in `deploy/` (setup.sh, update.sh, backup.sh, Caddyfile, quizin.service) and guide `DEPLOY.md`.
+- Still to do: user buys VPS + domain, runs setup.sh, Brevo SMTP, UptimeRobot, rclone backup. Before real users: SQLite migrations strategy.

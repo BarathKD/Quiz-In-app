@@ -1,0 +1,15 @@
+# systemd service: runs the Quiz-IN API, starts at boot, restarts itself after a crash.
+[Unit]
+Description=Quiz-IN API
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/quizin/app
+ExecStart=/usr/bin/dotnet /opt/quizin/app/QuizIn.Api.dll --urls http://127.0.0.1:5000
+EnvironmentFile=/opt/quizin/quizin.env
+User=quizin
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

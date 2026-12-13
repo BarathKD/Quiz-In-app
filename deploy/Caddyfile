@@ -1,0 +1,9 @@
+# Caddy: HTTPS (free certificate, renews itself) and forwards traffic to the app on port 5000.
+YOUR_DOMAIN {
+    encode gzip
+    reverse_proxy 127.0.0.1:5000
+    # Question images can be a few MB
+    request_body {
+        max_size 20MB
+    }
+}
